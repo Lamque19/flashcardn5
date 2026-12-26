@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flashcard Nhật - Việt Tự Động Lật</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', sans-serif;
+    }
+    html, body {
+      font-family: var(--font-sans);
+      background-color: #faf9f6;
+      color: #1e293b;
+      overflow-x: hidden;
+    }
+    .perspective {
+      perspective: 1400px;
+    }
+    .flip-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .flip-card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+    .flip-card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .flip-card-back {
+      transform: rotateY(180deg);
+    }
+    .jp-text {
+      font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', sans-serif;
+    }
+    /* Custom range slider */
+    input[type="range"] {
+      accent-color: #3b5bdb;
+    }
+    input[type="range"].teal-slider {
+      accent-color: #0f766e;
+    }
+    /* Subtle scrollbar for card list */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="w-full border-b border-stone-200 bg-white/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <span class="jp-text font-bold text-base">日</span>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-bold text-base sm:text-lg text-slate-900 truncate leading-tight">Flashcard Nhật – Việt</h1>
+          <p class="text-xs text-slate-500 truncate hidden sm:block">Tự động đếm ngược &amp; lật thẻ Kanji / Hiragana</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center bg-stone-100 p-1 rounded-xl shrink-0" role="tablist">
+        <button id="tab-study" type="button" role="tab" aria-selected="true"
+          class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm flex items-center gap-1.5">
+          <i data-lucide="play-circle" class="w-4 h-4"></i>
+          <span>Học ngay</span>
+        </button>
+        <button id="tab-list" type="button" role="tab" aria-selected="false"
+          class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+          <i data-lucide="list" class="w-4 h-4"></i>
+          <span>Danh sách</span>
+          <span id="nav-count" class="ml-0.5 text-xs px-1.5 py-0.5 rounded-full bg-stone-200 text-slate-700">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-4xl mx-auto px-4 py-5 sm:py-7 flex flex-col">
+    <!-- STUDY VIEW -->
+    <section id="view-study" class="flex-1 flex flex-col gap-5">
+      <!-- Top Status & Quick Timer Controls -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-stone-200 rounded-2xl p-3.5 shadow-sm">
+        <div class="flex items-center gap-3 flex-wrap">
+          <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+            <span id="card-index-label">Thẻ 1 / 12</span>
+          </span>
+          <span id="phase-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            Mặt trước: Tiếng Việt
+          </span>
+          <span id="status-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-stone-100 text-slate-600">
+            Đã tạm dừng
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="btn-toggle-shuffle" type="button" title="Trộn ngẫu nhiên"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-stone-200 bg-white text-slate-600 hover:bg-stone-50 transition flex items-center gap-1.5">
+            <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+            <span>Trộn</span>
+          </button>
+          <button id="btn-toggle-loop" type="button" title="Tự lặp lại danh sách"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-indigo-200 bg-indigo-50 text-indigo-700 transition flex items-center gap-1.5">
+            <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+            <span>Lặp lại</span>
+          </button>
+          <button id="btn-toggle-tts" type="button" title="Tự đọc tiếng Nhật khi lật mặt sau"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-stone-200 bg-white text-slate-600 hover:bg-stone-50 transition flex items-center gap-1.5">
+            <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+            <span>Tự đọc</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Overall Deck Progress -->
+      <div class="w-full h-1.5 bg-stone-200 rounded-full overflow-hidden -mt-2">
+        <div id="deck-progress" class="h-full bg-slate-800 rounded-full transition-all duration-300" style="width: 8%;"></div>
+      </div>
+
+      <!-- Flashcard Stage -->
+      <div id="empty-state" class="hidden bg-white border border-dashed border-stone-300 rounded-3xl p-10 text-center flex flex-col items-center justify-center gap-3 min-h-[300px]">
+        <div class="w-12 h-12 rounded-2xl bg-stone-100 text-slate-400 flex items-center justify-center">
+          <i data-lucide="layers" class="w-6 h-6"></i>
+        </div>
+        <h2 class="text-lg font-bold text-slate-800">Danh sách từ đang trống</h2>
+        <p class="text-sm text-slate-500 max-w-sm">Hãy thêm từ mới hoặc dán danh sách của bạn trong mục Danh sách để bắt đầu học tự động.</p>
+        <button id="btn-go-list" type="button" class="mt-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition">
+          Thêm từ ngay
+        </button>
+      </div>
+
+      <div id="card-stage" class="perspective w-full h-[320px] sm:h-[360px] select-none">
+        <div id="flip-card-inner" class="flip-card-inner cursor-pointer" title="Nhấn vào thẻ để lật ngay">
+          <!-- FRONT FACE (Vietnamese) -->
+          <div class="flip-card-face bg-white border border-stone-200 rounded-3xl shadow-md flex flex-col justify-between p-6 sm:p-8 overflow-hidden">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">
+                Tiếng Việt
+              </span>
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-400 hidden sm:inline">Tự lật sau</span>
+                <span id="front-countdown" class="font-mono text-sm font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg min-w-[3.4rem] text-center">10.0s</span>
+              </div>
+            </div>
+
+            <div class="flex-1 flex flex-col items-center justify-center text-center px-2 py-4">
+              <p id="card-front-text" class="text-2xl sm:text-4xl font-bold text-slate-900 leading-snug break-words max-w-full"></p>
+              <p id="card-front-hint" class="mt-4 text-xs text-slate-400">Nhấn vào thẻ để xem đáp án ngay</p>
+            </div>
+
+            <div class="w-full">
+              <div class="w-full h-2.5 bg-indigo-50 rounded-full overflow-hidden">
+                <div id="front-timer-bar" class="h-full bg-indigo-600 rounded-full transition-none" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BACK FACE (Kanji & Hiragana) -->
+          <div class="flip-card-face flip-card-back bg-white border-2 border-teal-200 rounded-3xl shadow-md flex flex-col justify-between p-6 sm:p-8 overflow-hidden">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full">
+                  Kanji &amp; Hiragana
+                </span>
+                <button id="btn-speak" type="button" title="Nghe phát âm tiếng Nhật"
+                  class="w-8 h-8 rounded-full bg-teal-50 text-teal-700 hover:bg-teal-100 transition flex items-center justify-center">
+                  <i data-lucide="volume-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-400 hidden sm:inline">Chuyển câu sau</span>
+                <span id="back-countdown" class="font-mono text-sm font-bold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-lg min-w-[3.4rem] text-center">7.0s</span>
+              </div>
+            </div>
+
+            <div class="flex-1 flex flex-col items-center justify-center text-center px-2 py-3 gap-2">
+              <p id="card-back-kanji" class="jp-text text-3xl sm:text-5xl font-bold text-slate-900 leading-tight break-words max-w-full"></p>
+              <p id="card-back-hira" class="jp-text text-lg sm:text-2xl font-medium text-teal-700 leading-snug break-words max-w-full"></p>
+              <p id="card-back-vi-small" class="mt-2 text-xs sm:text-sm text-slate-400 max-w-md"></p>
+            </div>
+
+            <div class="w-full">
+              <div class="w-full h-2.5 bg-teal-50 rounded-full overflow-hidden">
+                <div id="back-timer-bar" class="h-full bg-teal-600 rounded-full transition-none" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Session Completed Banner -->
+      <div id="complete-banner" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <p class="font-bold text-emerald-900 text-sm">Bạn đã hoàn thành hết danh sách!</p>
+            <p class="text-xs text-emerald-700">Bật "Lặp lại" để chạy vòng mới tự động hoặc nhấn Chạy lại.</p>
+          </div>
+        </div>
+        <button id="btn-restart-complete" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition shrink-0">
+          Chạy lại từ đầu
+        </button>
+      </div>
+
+      <!-- Playback Controls -->
+      <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+        <button id="btn-prev" type="button" aria-label="Thẻ trước"
+          class="h-12 px-4 rounded-2xl bg-white border border-stone-200 text-slate-700 hover:bg-stone-50 active:scale-95 transition flex items-center gap-1.5 font-semibold text-sm shadow-sm">
+          <i data-lucide="skip-back" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Trước</span>
+        </button>
+
+        <button id="btn-play-pause" type="button"
+          class="h-12 px-7 rounded-2xl bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95 transition flex items-center gap-2 font-semibold text-sm shadow-md min-w-[148px] justify-center">
+          <i id="icon-play-pause" data-lucide="play" class="w-4 h-4"></i>
+          <span id="label-play-pause">Bắt đầu</span>
+        </button>
+
+        <button id="btn-flip" type="button" aria-label="Lật thẻ"
+          class="h-12 px-4 rounded-2xl bg-white border border-stone-200 text-slate-700 hover:bg-stone-50 active:scale-95 transition flex items-center gap-1.5 font-semibold text-sm shadow-sm">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Lật thẻ</span>
+        </button>
+
+        <button id="btn-next" type="button" aria-label="Thẻ tiếp theo"
+          class="h-12 px-4 rounded-2xl bg-white border border-stone-200 text-slate-700 hover:bg-stone-50 active:scale-95 transition flex items-center gap-1.5 font-semibold text-sm shadow-sm">
+          <span class="hidden sm:inline">Tiếp</span>
+          <i data-lucide="skip-forward" class="w-4 h-4"></i>
+        </button>
+
+        <button id="btn-reset" type="button" title="Quay về thẻ đầu tiên"
+          class="h-12 w-12 rounded-2xl bg-white border border-stone-200 text-slate-500 hover:text-slate-800 hover:bg-stone-50 active:scale-95 transition flex items-center justify-center shadow-sm">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Timer Settings Panel -->
+      <div class="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <label for="input-front-sec" class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+              Thời gian mặt trước (Tiếng Việt)
+            </label>
+            <div class="flex items-center gap-1">
+              <input id="input-front-num" type="number" min="1" max="120" value="10"
+                class="w-16 text-right font-mono text-sm font-bold text-indigo-700 border border-stone-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <span class="text-xs text-slate-500">giây</span>
+            </div>
+          </div>
+          <input id="input-front-sec" type="range" min="1" max="30" value="10" class="w-full cursor-pointer" />
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <label for="input-back-sec" class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span>
+              Thời gian mặt sau (Kanji &amp; Hira)
+            </label>
+            <div class="flex items-center gap-1">
+              <input id="input-back-num" type="number" min="1" max="120" value="7"
+                class="w-16 text-right font-mono text-sm font-bold text-teal-700 border border-stone-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              <span class="text-xs text-slate-500">giây</span>
+            </div>
+          </div>
+          <input id="input-back-sec" type="range" min="1" max="30" value="7" class="w-full cursor-pointer teal-slider" />
+        </div>
+      </div>
+
+      <p class="text-center text-xs text-slate-400">
+        Phím tắt: <kbd class="px-1.5 py-0.5 rounded bg-stone-200 text-slate-600 font-mono">Space</kbd> chạy/tạm dừng ·
+        <kbd class="px-1.5 py-0.5 rounded bg-stone-200 text-slate-600 font-mono">Enter</kbd> lật thẻ ·
+        <kbd class="px-1.5 py-0.5 rounded bg-stone-200 text-slate-600 font-mono">←</kbd> <kbd class="px-1.5 py-0.5 rounded bg-stone-200 text-slate-600 font-mono">→</kbd> chuyển thẻ
+      </p>
+    </section>
+
+    <!-- LIST MANAGER VIEW -->
+    <section id="view-list" class="hidden flex-1 flex flex-col gap-5">
+      <!-- Add Single Card -->
+      <div class="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <h2 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+          <i data-lucide="plus-circle" class="w-4 h-4 text-indigo-600"></i>
+          Thêm một từ / câu mới
+        </h2>
+        <form id="form-add-card" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="new-vi" class="block text-xs font-medium text-slate-500 mb-1">Mặt trước (Tiếng Việt)</label>
+            <input id="new-vi" type="text" required placeholder="VD: Cảm ơn rất nhiều"
+              class="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="new-kanji" class="block text-xs font-medium text-slate-500 mb-1">Mặt sau – Kanji</label>
+            <input id="new-kanji" type="text" required placeholder="VD: ありがとうございます"
+              class="jp-text w-full border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label for="new-hira" class="block text-xs font-medium text-slate-500 mb-1">Mặt sau – Hiragana (tuỳ chọn)</label>
+            <div class="flex gap-2">
+              <input id="new-hira" type="text" placeholder="VD: ありがとうございます"
+                class="jp-text w-full border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition shrink-0">
+                Thêm
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Bulk Import -->
+      <div class="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="file-text" class="w-4 h-4 text-teal-600"></i>
+            Dán nhanh cả danh sách
+          </h2>
+          <span class="text-xs text-slate-400">Mỗi dòng: <code class="bg-stone-100 px-1.5 py-0.5 rounded">Tiếng Việt | Kanji | Hiragana</code></span>
+        </div>
+        <textarea id="bulk-input" rows="4"
+          placeholder="Uống cà phê | コーヒーを飲む | こーひーをのむ&#10;Hôm nay trời đẹp quá | 今日はいい天気ですね | きょうはいいてんきですね"
+          class="w-full border border-stone-200 rounded-xl p-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <button id="btn-bulk-append" type="button"
+            class="px-4 py-2 rounded-xl bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700 transition">
+            Thêm nối tiếp
+          </button>
+          <button id="btn-bulk-replace" type="button"
+            class="px-4 py-2 rounded-xl bg-white border border-stone-300 text-slate-700 text-sm font-semibold hover:bg-stone-50 transition">
+            Thay toàn bộ danh sách
+          </button>
+          <button id="btn-export-copy" type="button"
+            class="px-3.5 py-2 rounded-xl bg-stone-100 text-slate-700 text-sm font-medium hover:bg-stone-200 transition flex items-center gap-1.5 ml-auto">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            Sao chép danh sách
+          </button>
+        </div>
+      </div>
+
+      <!-- Current List Table -->
+      <div class="bg-white border border-stone-200 rounded-2xl shadow-sm overflow-hidden flex flex-col">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2 bg-stone-50/70">
+          <h2 class="text-sm font-bold text-slate-800">
+            Danh sách hiện tại (<span id="list-total-count">0</span> thẻ)
+          </h2>
+          <div class="flex items-center gap-2">
+            <button id="btn-restore-sample" type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-medium border border-stone-200 bg-white text-slate-600 hover:bg-stone-100 transition">
+              Nạp lại bộ mẫu
+            </button>
+            <button id="btn-clear-all" type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-medium border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 transition">
+              Xoá tất cả
+            </button>
+          </div>
+        </div>
+
+        <div id="cards-list-container" class="divide-y divide-stone-100 max-h-[420px] overflow-y-auto custom-scroll"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div class="bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+      <span id="toast-text"></span>
+    </div>
+  </div>
+
+  <!-- Inline Confirmation Modal (No browser confirm/alert) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-stone-200">
+      <h3 id="confirm-title" class="font-bold text-slate-900 text-base">Xác nhận</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 mt-1.5"></p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="confirm-cancel" type="button" class="px-4 py-2 rounded-xl border border-stone-200 text-sm font-semibold text-slate-600 hover:bg-stone-50 transition">
+          Huỷ
+        </button>
+        <button id="confirm-ok" type="button" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 transition">
+          Đồng ý
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SAMPLE_CARDS = [
+      { id: 'c1', vi: 'Nhà ga ở đâu vậy?', kanji: '駅はどこですか。', hira: 'えきはどこですか。' },
+      { id: 'c2', vi: 'Tôi muốn uống cà phê', kanji: 'コーヒーが飲みたいです。', hira: 'こーひーがのみたいです。' },
+      { id: 'c3', vi: 'Hôm nay trời đẹp quá', kanji: '今日はいい天気ですね。', hira: 'きょうはいいてんきですね。' },
+      { id: 'c4', vi: 'Cái này bao nhiêu tiền?', kanji: 'これはいくらですか。', hira: 'これはいくらですか。' },
+      { id: 'c5', vi: 'Xin lỗi, cho tôi hỏi một chút', kanji: 'すみません、ちょっと聞いてもいいですか。', hira: 'すみません、ちょっときいてもいいですか。' },
+      { id: 'c6', vi: 'Ngày mai tôi đi làm', kanji: '明日、会社へ行きます。', hira: 'あした、かいしゃへいきます。' },
+      { id: 'c7', vi: 'Học tiếng Nhật', kanji: '日本語を勉強する', hira: 'にほんごをべんきょうする' },
+      { id: 'c8', vi: 'Chờ tôi một chút nhé', kanji: 'ちょっと待ってください。', hira: 'ちょっとまってください。' },
+      { id: 'c9', vi: 'Tôi đã hiểu rồi', kanji: '分かりました。', hira: 'わかりました。' },
+      { id: 'c10', vi: 'Thời gian', kanji: '時間', hira: 'じかん' },
+      { id: 'c11', vi: 'Cố gắng lên!', kanji: '頑張ってください！', hira: 'がんばってください！' },
+      { id: 'c12', vi: 'Hẹn gặp lại ngày mai', kanji: 'また明日会いましょう。', hira: 'またあしたあいましょう。' }
+    ];
+
+    const STORAGE_KEY = 'jp_vi_auto_flashcard_v1';
+
+    const state = {
+      cards: [],
+      order: [],
+      currentIndex: 0,
+      phase: 'front', // 'front' | 'back'
+      running: false,
+      completed: false,
+      frontDuration: 10,
+      backDuration: 7,
+      remainingMs: 10000,
+      lastTickTs: null,
+      rafId: null,
+      shuffle: false,
+      loop: true,
+      autoSpeak: false,
+      activeTab: 'study'
+    };
+
+    let toastTimer = null;
+    let confirmCallback = null;
+
+    // Elements
+    const el = {
+      tabStudy: document.getElementById('tab-study'),
+      tabList: document.getElementById('tab-list'),
+      viewStudy: document.getElementById('view-study'),
+      viewList: document.getElementById('view-list'),
+      navCount: document.getElementById('nav-count'),
+      listTotalCount: document.getElementById('list-total-count'),
+
+      cardIndexLabel: document.getElementById('card-index-label'),
+      phaseBadge: document.getElementById('phase-badge'),
+      statusBadge: document.getElementById('status-badge'),
+      deckProgress: document.getElementById('deck-progress'),
+      emptyState: document.getElementById('empty-state'),
+      cardStage: document.getElementById('card-stage'),
+      flipInner: document.getElementById('flip-card-inner'),
+      completeBanner: document.getElementById('complete-banner'),
+
+      frontCountdown: document.getElementById('front-countdown'),
+      backCountdown: document.getElementById('back-countdown'),
+      frontTimerBar: document.getElementById('front-timer-bar'),
+      backTimerBar: document.getElementById('back-timer-bar'),
+
+      cardFrontText: document.getElementById('card-front-text'),
+      cardBackKanji: document.getElementById('card-back-kanji'),
+      cardBackHira: document.getElementById('card-back-hira'),
+      cardBackViSmall: document.getElementById('card-back-vi-small'),
+
+      btnPlayPause: document.getElementById('btn-play-pause'),
+      iconPlayPause: document.getElementById('icon-play-pause'),
+      labelPlayPause: document.getElementById('label-play-pause'),
+      btnPrev: document.getElementById('btn-prev'),
+      btnNext: document.getElementById('btn-next'),
+      btnFlip: document.getElementById('btn-flip'),
+      btnReset: document.getElementById('btn-reset'),
+      btnRestartComplete: document.getElementById('btn-restart-complete'),
+      btnGoList: document.getElementById('btn-go-list'),
+      btnSpeak: document.getElementById('btn-speak'),
+
+      btnToggleShuffle: document.getElementById('btn-toggle-shuffle'),
+      btnToggleLoop: document.getElementById('btn-toggle-loop'),
+      btnToggleTts: document.getElementById('btn-toggle-tts'),
+
+      inputFrontRange: document.getElementById('input-front-sec'),
+      inputFrontNum: document.getElementById('input-front-num'),
+      inputBackRange: document.getElementById('input-back-sec'),
+      inputBackNum: document.getElementById('input-back-num'),
+
+      formAddCard: document.getElementById('form-add-card'),
+      newVi: document.getElementById('new-vi'),
+      newKanji: document.getElementById('new-kanji'),
+      newHira: document.getElementById('new-hira'),
+      bulkInput: document.getElementById('bulk-input'),
+      btnBulkAppend: document.getElementById('btn-bulk-append'),
+      btnBulkReplace: document.getElementById('btn-bulk-replace'),
+      btnExportCopy: document.getElementById('btn-export-copy'),
+      btnRestoreSample: document.getElementById('btn-restore-sample'),
+      btnClearAll: document.getElementById('btn-clear-all'),
+      cardsListContainer: document.getElementById('cards-list-container'),
+
+      toast: document.getElementById('toast'),
+      toastText: document.getElementById('toast-text'),
+      confirmModal: document.getElementById('confirm-modal'),
+      confirmTitle: document.getElementById('confirm-title'),
+      confirmMessage: document.getElementById('confirm-message'),
+      confirmCancel: document.getElementById('confirm-cancel'),
+      confirmOk: document.getElementById('confirm-ok')
+    };
+
+    // Safe Storage
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.cards) && parsed.cards.length > 0) {
+            state.cards = parsed.cards.map((c, idx) => ({
+              id: c.id || 'c_' + Date.now() + '_' + idx,
+              vi: String(c.vi || '').trim(),
+              kanji: String(c.kanji || '').trim(),
+              hira: String(c.hira || '').trim()
+            })).filter(c => c.vi || c.kanji);
+          } else {
+            state.cards = SAMPLE_CARDS.map(c => ({ ...c }));
+          }
+          if (typeof parsed.frontDuration === 'number' && parsed.frontDuration >= 1) {
+            state.frontDuration = Math.min(120, Math.round(parsed.frontDuration));
+          }
+          if (typeof parsed.backDuration === 'number' && parsed.backDuration >= 1) {
+            state.backDuration = Math.min(120, Math.round(parsed.backDuration));
+          }
+          state.loop = parsed.loop !== undefined ? Boolean(parsed.loop) : true;
+          state.shuffle = Boolean(parsed.shuffle);
+          state.autoSpeak = Boolean(parsed.autoSpeak);
+          return;
+        }
+      } catch (e) {
+        // Ignore storage errors
+      }
+      state.cards = SAMPLE_CARDS.map(c => ({ ...c }));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          cards: state.cards,
+          frontDuration: state.frontDuration,
+          backDuration: state.backDuration,
+          loop: state.loop,
+          shuffle: state.shuffle,
+          autoSpeak: state.autoSpeak
+        }));
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    function showToast(msg) {
+      el.toastText.textContent = msg;
+      el.toast.classList.remove('opacity-0');
+      el.toast.classList.add('opacity-100');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.toast.classList.remove('opacity-100');
+        el.toast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function openConfirm(title, message, onOk) {
+      el.confirmTitle.textContent = title;
+      el.confirmMessage.textContent = message;
+      confirmCallback = onOk;
+      el.confirmModal.classList.remove('hidden');
+    }
+
+    function closeConfirm() {
+      el.confirmModal.classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    function buildOrder(keepCurrentId = null) {
+      const ids = state.cards.map(c => c.id);
+      if (state.shuffle && ids.length > 1) {
+        for (let i = ids.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [ids[i], ids[j]] = [ids[j], ids[i]];
+        }
+      }
+      state.order = ids;
+      if (keepCurrentId) {
+        const idx = state.order.indexOf(keepCurrentId);
+        state.currentIndex = idx >= 0 ? idx : 0;
+      } else {
+        state.currentIndex = 0;
+      }
+    }
+
+    function getCurrentCard() {
+      if (state.order.length === 0) return null;
+      const id = state.order[state.currentIndex];
+      return state.cards.find(c => c.id === id) || null;
+    }
+
+    function phaseDurationMs(phase) {
+      return (phase === 'front' ? state.frontDuration : state.backDuration) * 1000;
+    }
+
+    function speakJapanese(text) {
+      if (!text || typeof window.speechSynthesis === 'undefined') return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'ja-JP';
+        utter.rate = 0.92;
+        const voices = window.speechSynthesis.getVoices();
+        const jpVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
+        if (jpVoice) utter.voice = jpVoice;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        // Ignore TTS failure
+      }
+    }
+
+    function stopLoop() {
+      if (state.rafId !== null) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+      state.lastTickTs = null;
+    }
+
+    function startLoop() {
+      stopLoop();
+      if (!state.running || state.order.length === 0) return;
+      state.lastTickTs = performance.now();
+      state.rafId = requestAnimationFrame(tick);
+    }
+
+    function tick(now) {
+      if (!state.running) {
+        stopLoop();
+        return;
+      }
+      if (state.lastTickTs === null) state.lastTickTs = now;
+      const dt = Math.min(250, now - state.lastTickTs);
+      state.lastTickTs = now;
+      state.remainingMs -= dt;
+
+      if (state.remainingMs <= 0) {
+        if (state.phase === 'front') {
+          state.phase = 'back';
+          state.remainingMs = phaseDurationMs('back');
+          const card = getCurrentCard();
+          if (state.autoSpeak && card) {
+            speakJapanese(card.kanji || card.hira);
+          }
+          renderStudyCard();
+        } else {
+          // Move to next card
+          if (state.currentIndex + 1 < state.order.length) {
+            state.currentIndex += 1;
+            state.phase = 'front';
+            state.remainingMs = phaseDurationMs('front');
+            renderStudyCard();
+          } else if (state.loop && state.order.length > 0) {
+            if (state.shuffle) buildOrder();
+            else state.currentIndex = 0;
+            state.phase = 'front';
+            state.remainingMs = phaseDurationMs('front');
+            renderStudyCard();
+          } else {
+            state.running = false;
+            state.completed = true;
+            state.remainingMs = 0;
+            stopLoop();
+            renderTimers();
+            renderControls();
+            return;
+          }
+        }
+      }
+
+      renderTimers();
+      state.rafId = requestAnimationFrame(tick);
+    }
+
+    function renderTimers() {
+      const frontTotal = phaseDurationMs('front');
+      const backTotal = phaseDurationMs('back');
+
+      if (state.phase === 'front') {
+        const clamped = Math.max(0, state.remainingMs);
+        const pct = frontTotal > 0 ? Math.min(100, (clamped / frontTotal) * 100) : 0;
+        el.frontCountdown.textContent = (clamped / 1000).toFixed(1) + 's';
+        el.frontTimerBar.style.width = pct + '%';
+        el.backCountdown.textContent = state.backDuration.toFixed(1) + 's';
+        el.backTimerBar.style.width = '100%';
+      } else {
+        const clamped = Math.max(0, state.remainingMs);
+        const pct = backTotal > 0 ? Math.min(100, (clamped / backTotal) * 100) : 0;
+        el.backCountdown.textContent = (clamped / 1000).toFixed(1) + 's';
+        el.backTimerBar.style.width = pct + '%';
+        el.frontCountdown.textContent = '0.0s';
+        el.frontTimerBar.style.width = '0%';
+      }
+    }
+
+    function renderStudyCard() {
+      const total = state.order.length;
+      el.navCount.textContent = String(state.cards.length);
+      el.listTotalCount.textContent = String(state.cards.length);
+
+      if (total === 0) {
+        el.emptyState.classList.remove('hidden');
+        el.cardStage.classList.add('hidden');
+        el.cardIndexLabel.textContent = 'Thẻ 0 / 0';
+        el.deckProgress.style.width = '0%';
+        el.completeBanner.classList.add('hidden');
+        return;
+      }
+
+      el.emptyState.classList.add('hidden');
+      el.cardStage.classList.remove('hidden');
+
+      const card = getCurrentCard();
+      el.cardIndexLabel.textContent = `Thẻ ${state.currentIndex + 1} / ${total}`;
+      el.deckProgress.style.width = `${((state.currentIndex + 1) / total) * 100}%`;
+
+      if (card) {
+        el.cardFrontText.textContent = card.vi || '(Trống)';
+        el.cardBackKanji.textContent = card.kanji || card.hira || '(Trống)';
+        if (card.hira && card.hira !== card.kanji) {
+          el.cardBackHira.textContent = card.hira;
+          el.cardBackHira.classList.remove('hidden');
+        } else if (card.hira) {
+          el.cardBackHira.textContent = card.hira;
+          el.cardBackHira.classList.remove('hidden');
+        } else {
+          el.cardBackHira.textContent = '';
+          el.cardBackHira.classList.add('hidden');
+        }
+        el.cardBackViSmall.textContent = card.vi || '';
+      }
+
+      if (state.phase === 'back') {
+        el.flipInner.classList.add('is-flipped');
+        el.phaseBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700';
+        el.phaseBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-teal-500"></span>Mặt sau: Kanji &amp; Hiragana';
+      } else {
+        el.flipInner.classList.remove('is-flipped');
+        el.phaseBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700';
+        el.phaseBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-indigo-500"></span>Mặt trước: Tiếng Việt';
+      }
+
+      renderTimers();
+      renderControls();
+    }
+
+    function renderControls() {
+      const hasCards = state.order.length > 0;
+      el.btnPlayPause.disabled = !hasCards;
+      el.btnPrev.disabled = !hasCards;
+      el.btnNext.disabled = !hasCards;
+      el.btnFlip.disabled = !hasCards;
+      el.btnReset.disabled = !hasCards;
+
+      if (state.running) {
+        el.labelPlayPause.textContent = 'Tạm dừng';
+        el.btnPlayPause.className = 'h-12 px-7 rounded-2xl bg-amber-500 text-white hover:bg-amber-600 active:scale-95 transition flex items-center gap-2 font-semibold text-sm shadow-md min-w-[148px] justify-center';
+        el.iconPlayPause.setAttribute('data-lucide', 'pause');
+        el.statusBadge.textContent = 'Đang chạy tự động';
+        el.statusBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-100 text-emerald-700';
+      } else {
+        el.labelPlayPause.textContent = state.completed ? 'Chạy lại' : 'Bắt đầu';
+        el.btnPlayPause.className = 'h-12 px-7 rounded-2xl bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95 transition flex items-center gap-2 font-semibold text-sm shadow-md min-w-[148px] justify-center disabled:opacity-50';
+        el.iconPlayPause.setAttribute('data-lucide', 'play');
+        el.statusBadge.textContent = state.completed ? 'Hoàn thành' : 'Đã tạm dừng';
+        el.statusBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-stone-100 text-slate-600';
+      }
+
+      if (state.completed) {
+        el.completeBanner.classList.remove('hidden');
+      } else {
+        el.completeBanner.classList.add('hidden');
+      }
+
+      // Toggle buttons
+      setToggleStyle(el.btnToggleShuffle, state.shuffle);
+      setToggleStyle(el.btnToggleLoop, state.loop);
+      setToggleStyle(el.btnToggleTts, state.autoSpeak);
+
+      // Sliders & number inputs
+      el.inputFrontRange.value = String(Math.min(30, state.frontDuration));
+      el.inputFrontNum.value = String(state.frontDuration);
+      el.inputBackRange.value = String(Math.min(30, state.backDuration));
+      el.inputBackNum.value = String(state.backDuration);
+
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function setToggleStyle(btn, active) {
+      if (active) {
+        btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-indigo-200 bg-indigo-50 text-indigo-700 transition flex items-center gap-1.5';
+      } else {
+        btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium border border-stone-200 bg-white text-slate-600 hover:bg-stone-50 transition flex items-center gap-1.5';
+      }
+    }
+
+    function renderList() {
+      el.navCount.textContent = String(state.cards.length);
+      el.listTotalCount.textContent = String(state.cards.length);
+
+      if (state.cards.length === 0) {
+        el.cardsListContainer.innerHTML = `
+          <div class="p-8 text-center text-sm text-slate-400">
+            Chưa có thẻ nào. Hãy thêm từ mới ở biểu mẫu bên trên.
+          </div>
+        `;
+        return;
+      }
+
+      el.cardsListContainer.innerHTML = state.cards.map((card, i) => `
+        <div class="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-stone-50/80 transition" data-id="${escapeHtml(card.id)}">
+          <div class="flex items-start gap-3 min-w-0 flex-1">
+            <span class="text-xs font-mono text-slate-400 mt-1 w-6 shrink-0">${i + 1}.</span>
+            <div class="min-w-0 flex-1 grid grid-cols-1 sm:grid-cols-2 gap-1 sm:gap-4">
+              <div class="text-sm font-medium text-slate-800 break-words">${escapeHtml(card.vi)}</div>
+              <div class="min-w-0">
+                <div class="jp-text text-sm font-bold text-slate-900 break-words">${escapeHtml(card.kanji)}</div>
+                ${card.hira ? `<div class="jp-text text-xs text-teal-700 break-words">${escapeHtml(card.hira)}</div>` : ''}
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-action="study-this" data-id="${escapeHtml(card.id)}" title="Học từ thẻ này"
+              class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition">
+              <i data-lucide="play" class="w-4 h-4"></i>
+            </button>
+            <button type="button" data-action="delete-card" data-id="${escapeHtml(card.id)}" title="Xoá thẻ"
+              class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      if (tab === 'study') {
+        el.viewStudy.classList.remove('hidden');
+        el.viewList.classList.add('hidden');
+        el.tabStudy.className = 'px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm flex items-center gap-1.5';
+        el.tabList.className = 'px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+        el.tabStudy.setAttribute('aria-selected', 'true');
+        el.tabList.setAttribute('aria-selected', 'false');
+        renderStudyCard();
+      } else {
+        el.viewStudy.classList.add('hidden');
+        el.viewList.classList.remove('hidden');
+        el.tabList.className = 'px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm flex items-center gap-1.5';
+        el.tabStudy.className = 'px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+        el.tabList.setAttribute('aria-selected', 'true');
+        el.tabStudy.setAttribute('aria-selected', 'false');
+        renderList();
+      }
+    }
+
+    // Actions
+    function togglePlayPause() {
+      if (state.order.length === 0) return;
+      if (state.completed) {
+        state.completed = false;
+        state.currentIndex = 0;
+        state.phase = 'front';
+        state.remainingMs = phaseDurationMs('front');
+        state.running = true;
+        renderStudyCard();
+        startLoop();
+        return;
+      }
+      state.running = !state.running;
+      if (state.running) {
+        if (state.remainingMs <= 0) {
+          state.remainingMs = phaseDurationMs(state.phase);
+        }
+        startLoop();
+      } else {
+        stopLoop();
+      }
+      renderControls();
+    }
+
+    function flipNow() {
+      if (state.order.length === 0) return;
+      state.completed = false;
+      state.phase = state.phase === 'front' ? 'back' : 'front';
+      state.remainingMs = phaseDurationMs(state.phase);
+      if (state.phase === 'back' && state.autoSpeak) {
+        const card = getCurrentCard();
+        if (card) speakJapanese(card.kanji || card.hira);
+      }
+      renderStudyCard();
+      if (state.running) startLoop();
+    }
+
+    function goNext() {
+      if (state.order.length === 0) return;
+      state.completed = false;
+      if (state.currentIndex + 1 < state.order.length) {
+        state.currentIndex += 1;
+      } else {
+        state.currentIndex = 0;
+      }
+      state.phase = 'front';
+      state.remainingMs = phaseDurationMs('front');
+      renderStudyCard();
+      if (state.running) startLoop();
+    }
+
+    function goPrev() {
+      if (state.order.length === 0) return;
+      state.completed = false;
+      if (state.currentIndex - 1 >= 0) {
+        state.currentIndex -= 1;
+      } else {
+        state.currentIndex = state.order.length - 1;
+      }
+      state.phase = 'front';
+      state.remainingMs = phaseDurationMs('front');
+      renderStudyCard();
+      if (state.running) startLoop();
+    }
+
+    function resetSession() {
+      if (state.order.length === 0) return;
+      state.completed = false;
+      state.currentIndex = 0;
+      state.phase = 'front';
+      state.remainingMs = phaseDurationMs('front');
+      renderStudyCard();
+      if (state.running) startLoop();
+      showToast('Đã quay về thẻ đầu tiên');
+    }
+
+    function parseBulkText(raw) {
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        let parts;
+        if (line.includes('|')) parts = line.split('|');
+        else if (line.includes('\t')) parts = line.split('\t');
+        else if (line.includes(';')) parts = line.split(';');
+        else parts = line.split(',');
+
+        const vi = (parts[0] || '').trim();
+        const kanji = (parts[1] || '').trim();
+        const hira = (parts[2] || '').trim();
+        if (vi && (kanji || hira)) {
+          parsed.push({
+            id: 'c_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 6),
+            vi,
+            kanji: kanji || hira,
+            hira
+          });
+        }
+      }
+      return parsed;
+    }
+
+    function updateDuration(which, value) {
+      const num = Math.max(1, Math.min(120, Math.round(Number(value) || 1)));
+      if (which === 'front') {
+        state.frontDuration = num;
+        if (state.phase === 'front' && !state.running) {
+          state.remainingMs = num * 1000;
+        } else if (state.phase === 'front' && state.remainingMs > num * 1000) {
+          state.remainingMs = num * 1000;
+        }
+      } else {
+        state.backDuration = num;
+        if (state.phase === 'back' && !state.running) {
+          state.remainingMs = num * 1000;
+        } else if (state.phase === 'back' && state.remainingMs > num * 1000) {
+          state.remainingMs = num * 1000;
+        }
+      }
+      saveState();
+      renderTimers();
+      renderControls();
+    }
+
+    // Bind Events
+    el.tabStudy.addEventListener('click', () => switchTab('study'));
+    el.tabList.addEventListener('click', () => switchTab('list'));
+    el.btnGoList.addEventListener('click', () => switchTab('list'));
+
+    el.flipInner.addEventListener('click', () => flipNow());
+    el.btnSpeak.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const card = getCurrentCard();
+      if (card) speakJapanese(card.kanji || card.hira);
+    });
+
+    el.btnPlayPause.addEventListener('click', togglePlayPause);
+    el.btnFlip.addEventListener('click', flipNow);
+    el.btnNext.addEventListener('click', goNext);
+    el.btnPrev.addEventListener('click', goPrev);
+    el.btnReset.addEventListener('click', resetSession);
+    el.btnRestartComplete.addEventListener('click', () => {
+      state.completed = false;
+      state.currentIndex = 0;
+      state.phase = 'front';
+      state.remainingMs = phaseDurationMs('front');
+      state.running = true;
+      renderStudyCard();
+      startLoop();
+    });
+
+    el.btnToggleShuffle.addEventListener('click', () => {
+      const currentCard = getCurrentCard();
+      state.shuffle = !state.shuffle;
+      buildOrder(currentCard ? currentCard.id : null);
+      saveState();
+      renderStudyCard();
+      showToast(state.shuffle ? 'Đã bật trộn ngẫu nhiên' : 'Đã tắt trộn ngẫu nhiên');
+    });
+
+    el.btnToggleLoop.addEventListener('click', () => {
+      state.loop = !state.loop;
+      saveState();
+      renderControls();
+      showToast(state.loop ? 'Đã bật tự lặp lại danh sách' : 'Đã tắt tự lặp lại danh sách');
+    });
+
+    el.btnToggleTts.addEventListener('click', () => {
+      state.autoSpeak = !state.autoSpeak;
+      saveState();
+      renderControls();
+      showToast(state.autoSpeak ? 'Đã bật tự đọc tiếng Nhật khi lật' : 'Đã tắt tự đọc tiếng Nhật');
+    });
+
+    el.inputFrontRange.addEventListener('input', (e) => updateDuration('front', e.target.value));
+    el.inputFrontNum.addEventListener('change', (e) => updateDuration('front', e.target.value));
+    el.inputBackRange.addEventListener('input', (e) => updateDuration('back', e.target.value));
+    el.inputBackNum.addEventListener('change', (e) => updateDuration('back', e.target.value));
+
+    el.formAddCard.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const vi = el.newVi.value.trim();
+      const kanji = el.newKanji.value.trim();
+      const hira = el.newHira.value.trim();
+      if (!vi || !kanji) return;
+
+      const newCard = {
+        id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        vi,
+        kanji,
+        hira
+      };
+      state.cards.push(newCard);
+      state.order.push(newCard.id);
+      saveState();
+      el.newVi.value = '';
+      el.newKanji.value = '';
+      el.newHira.value = '';
+      renderList();
+      showToast('Đã thêm thẻ mới');
+    });
+
+    el.btnBulkAppend.addEventListener('click', () => {
+      const items = parseBulkText(el.bulkInput.value);
+      if (items.length === 0) {
+        showToast('Chưa đọc được dòng hợp lệ nào');
+        return;
+      }
+      state.cards.push(...items);
+      items.forEach(item => state.order.push(item.id));
+      saveState();
+      el.bulkInput.value = '';
+      renderList();
+      showToast(`Đã thêm ${items.length} thẻ mới`);
+    });
+
+    el.btnBulkReplace.addEventListener('click', () => {
+      const items = parseBulkText(el.bulkInput.value);
+      if (items.length === 0) {
+        showToast('Chưa đọc được dòng hợp lệ nào');
+        return;
+      }
+      openConfirm(
+        'Thay toàn bộ danh sách?',
+        `Danh sách hiện tại sẽ được thay bằng ${items.length} thẻ vừa dán.`,
+        () => {
+          stopLoop();
+          state.running = false;
+          state.completed = false;
+          state.cards = items;
+          buildOrder();
+          state.phase = 'front';
+          state.remainingMs = phaseDurationMs('front');
+          saveState();
+          el.bulkInput.value = '';
+          renderList();
+          showToast(`Đã nạp ${items.length} thẻ mới`);
+        }
+      );
+    });
+
+    el.btnExportCopy.addEventListener('click', () => {
+      const text = state.cards.map(c => `${c.vi} | ${c.kanji}${c.hira ? ' | ' + c.hira : ''}`).join('\n');
+      if (!text) {
+        showToast('Danh sách đang trống');
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('Đã sao chép danh sách');
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Đã sao chép danh sách');
+      } catch (e) {
+        showToast('Không thể sao chép tự động');
+      }
+      document.body.removeChild(ta);
+    }
+
+    el.btnRestoreSample.addEventListener('click', () => {
+      openConfirm(
+        'Nạp lại bộ mẫu?',
+        'Danh sách hiện tại sẽ được thay bằng 12 câu/từ mẫu Nhật – Việt.',
+        () => {
+          stopLoop();
+          state.running = false;
+          state.completed = false;
+          state.cards = SAMPLE_CARDS.map(c => ({ ...c }));
+          buildOrder();
+          state.phase = 'front';
+          state.remainingMs = phaseDurationMs('front');
+          saveState();
+          renderList();
+          showToast('Đã nạp lại bộ mẫu');
+        }
+      );
+    });
+
+    el.btnClearAll.addEventListener('click', () => {
+      if (state.cards.length === 0) return;
+      openConfirm(
+        'Xoá tất cả thẻ?',
+        'Toàn bộ danh sách từ hiện tại sẽ bị xoá.',
+        () => {
+          stopLoop();
+          state.running = false;
+          state.completed = false;
+          state.cards = [];
+          state.order = [];
+          state.currentIndex = 0;
+          state.phase = 'front';
+          state.remainingMs = phaseDurationMs('front');
+          saveState();
+          renderList();
+          showToast('Đã xoá toàn bộ danh sách');
+        }
+      );
+    });
+
+    el.cardsListContainer.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.getAttribute('data-action');
+      const id = btn.getAttribute('data-id');
+      if (action === 'delete-card') {
+        state.cards = state.cards.filter(c => c.id !== id);
+        state.order = state.order.filter(cid => cid !== id);
+        if (state.currentIndex >= state.order.length) {
+          state.currentIndex = Math.max(0, state.order.length - 1);
+        }
+        if (state.order.length === 0) {
+          stopLoop();
+          state.running = false;
+        }
+        saveState();
+        renderList();
+        showToast('Đã xoá thẻ');
+      } else if (action === 'study-this') {
+        const idx = state.order.indexOf(id);
+        if (idx >= 0) {
+          state.currentIndex = idx;
+          state.phase = 'front';
+          state.completed = false;
+          state.remainingMs = phaseDurationMs('front');
+          switchTab('study');
+        }
+      }
+    });
+
+    el.confirmCancel.addEventListener('click', closeConfirm);
+    el.confirmOk.addEventListener('click', () => {
+      const cb = confirmCallback;
+      closeConfirm();
+      if (typeof cb === 'function') cb();
+    });
+    el.confirmModal.addEventListener('click', (e) => {
+      if (e.target === el.confirmModal) closeConfirm();
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (state.activeTab !== 'study') return;
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlayPause();
+      } else if (e.code === 'Enter') {
+        e.preventDefault();
+        flipNow();
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        goNext();
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        goPrev();
+      }
+    });
+
+    // Initialize
+    loadState();
+    buildOrder();
+    state.remainingMs = phaseDurationMs('front');
+    renderStudyCard();
+    renderList();
+  </script>
+</body>
+</html>
